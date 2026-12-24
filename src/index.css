@@ -1,0 +1,145 @@
+@import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700;800&display=swap');
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+/* ---------- Theme tokens ---------- */
+/* default = dark */
+:root {
+  --bg: #0d0f16;
+  --bg-card: #161822;
+  --bg-card-2a: #1a1d2b;
+  --bg-card-2b: #14151f;
+  --bg-input: #0d0f16;
+  --bg-track: #0d0f16;
+  --border: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.1);
+  --text: #f2f3f7;
+  --text-muted: #8b8fa3;
+  --text-faint: #767a8c;
+  --accent: #5eb8ff;
+  --accent-2: #7c9cff;
+  --accent-ink: #0d0f16;
+  --accent-shadow: rgba(94, 184, 255, 0.25);
+  --point: #ffc44d;
+  --danger: #ff6b81;
+  --tab-bar-bg: rgba(20, 22, 32, 0.92);
+  --backdrop: rgba(5, 6, 10, 0.6);
+}
+
+:root[data-theme='light'] {
+  --bg: #f5f6fa;
+  --bg-card: #ffffff;
+  --bg-card-2a: #eef1fb;
+  --bg-card-2b: #ffffff;
+  --bg-input: #f5f6fa;
+  --bg-track: #eef0f6;
+  --border: rgba(15, 17, 26, 0.08);
+  --border-strong: rgba(15, 17, 26, 0.14);
+  --text: #1b1d29;
+  --text-muted: #5b5f75;
+  --text-faint: #8b8fa3;
+  --accent: #3b82f6;
+  --accent-2: #6d8bff;
+  --accent-ink: #ffffff;
+  --accent-shadow: rgba(59, 130, 246, 0.22);
+  --point: #d98a00;
+  --danger: #e0435c;
+  --tab-bar-bg: rgba(255, 255, 255, 0.92);
+  --backdrop: rgba(20, 22, 32, 0.35);
+}
+
+:root[data-theme='pink'] {
+  --bg: #fff0f5;
+  --bg-card: #ffffff;
+  --bg-card-2a: #ffe4ef;
+  --bg-card-2b: #fff8fb;
+  --bg-input: #fff5f8;
+  --bg-track: #ffe4ef;
+  --border: rgba(219, 39, 119, 0.12);
+  --border-strong: rgba(219, 39, 119, 0.2);
+  --text: #4a2338;
+  --text-muted: #9c6b85;
+  --text-faint: #c08aa4;
+  --accent: #ff8fb1;
+  --accent-2: #ffb6c9;
+  --accent-ink: #4a2338;
+  --accent-shadow: rgba(255, 143, 177, 0.35);
+  --point: #ff6f9c;
+  --danger: #e0507e;
+  --tab-bar-bg: rgba(255, 255, 255, 0.92);
+  --backdrop: rgba(74, 35, 56, 0.25);
+}
+
+:root[data-theme='mint'] {
+  --bg: #eafbf6;
+  --bg-card: #ffffff;
+  --bg-card-2a: #d3f5ea;
+  --bg-card-2b: #ffffff;
+  --bg-input: #f1fdf9;
+  --bg-track: #d3f5ea;
+  --border: rgba(6, 133, 105, 0.12);
+  --border-strong: rgba(6, 133, 105, 0.2);
+  --text: #0b3d33;
+  --text-muted: #4f8a7c;
+  --text-faint: #83b6a9;
+  --accent: #2dd4bf;
+  --accent-2: #5eead4;
+  --accent-ink: #06342c;
+  --accent-shadow: rgba(45, 212, 191, 0.32);
+  --point: #e8a33d;
+  --danger: #e2536b;
+  --tab-bar-bg: rgba(255, 255, 255, 0.92);
+  --backdrop: rgba(11, 61, 51, 0.25);
+}
+
+:root[data-theme='princess'] {
+  --bg: #fdf4ff;
+  --bg-card: #ffffff;
+  --bg-card-2a: #f3e3ff;
+  --bg-card-2b: #fff8f0;
+  --bg-input: #fdf6ff;
+  --bg-track: #f0dcff;
+  --border: rgba(168, 85, 247, 0.16);
+  --border-strong: rgba(168, 85, 247, 0.28);
+  --text: #4a1d6b;
+  --text-muted: #8b6bab;
+  --text-faint: #bda3d6;
+  --accent: #f0b429;
+  --accent-2: #e88ef0;
+  --accent-ink: #4a1d6b;
+  --accent-shadow: rgba(240, 180, 41, 0.4);
+  --point: #f0b429;
+  --danger: #e85d8a;
+  --tab-bar-bg: rgba(255, 255, 255, 0.92);
+  --backdrop: rgba(74, 29, 107, 0.28);
+}
+
+body {
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI',
+    sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+#root {
+  height: 100%;
+}
+
+button {
+  font-family: inherit;
+}
+
+input {
+  font-family: inherit;
+}
