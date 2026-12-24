@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import './App.css';
 import TabBar, { type TabKey } from './components/TabBar';
 import HomeTab from './components/HomeTab';
@@ -19,6 +20,9 @@ import { achieveSharedGoal, createSharedGoal, getSharedGoal, isSupabaseConfigure
 import type { AppState, Reward, Resistance, Theme } from './types';
 
 const REWARD_POLL_MS = 30_000;
+
+// iOS 앱의 주소는 capacitor://localhost라서 친구가 열 수 없으므로 웹 주소로 링크를 만든다
+const SHARE_ORIGIN = Capacitor.isNativePlatform() ? 'https://shopboost.dev' : window.location.origin;
 
 export default function App() {
   const [state, setState] = usePersistedState();
@@ -105,7 +109,7 @@ export default function App() {
       }));
     }
 
-    const link = `${window.location.origin}/share/${sharedGoalId}`;
+    const link = `${SHARE_ORIGIN}/share/${sharedGoalId}`;
     const sent = shareGoalLink(
       link,
       `"${reward.title}" 목표를 응원해주세요!`,
