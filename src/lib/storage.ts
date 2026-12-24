@@ -24,6 +24,12 @@ export function usePersistedState(): [AppState, React.Dispatch<React.SetStateAct
   return [state, setState];
 }
 
+// 추측할 수 없어야 하는 값에 씁니다.
+export function secretToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }

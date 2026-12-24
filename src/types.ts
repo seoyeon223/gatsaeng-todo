@@ -75,6 +75,8 @@ export interface Reward {
   targetPoints: number;
   achievedAt: number | null;
   sharedGoalId: string | null;
+  // 이 공유 목표를 달성 처리할 때 쓰는 비밀 값. 없으면 예전 방식대로 deviceToken을 씁니다.
+  sharedOwnerToken?: string;
   counterpartReward: string | null;
 }
 
