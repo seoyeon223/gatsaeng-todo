@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import './App.css';
 import TabBar, { type TabKey } from './components/TabBar';
 import HomeTab from './components/HomeTab';
@@ -11,18 +12,17 @@ import PartyPopper from './components/PartyPopper';
 import SparkleLayer from './components/SparkleLayer';
 import Onboarding from './components/Onboarding';
 import SettingsModal from './components/SettingsModal';
-import { usePersistedState, uid } from './lib/storage';
+import { usePersistedState, secretToken, uid } from './lib/storage';
 import { computeRestraintPoints, isWithinRestraintWindow, rollTodoCompletion } from './lib/points';
 import { findNewlyAchievedReward, markAchievedRewards } from './lib/rewards';
 import { initKakao, shareGoalLink } from './lib/kakao';
-import { isSupabaseConfigured, supabase, type SharedGoalRow } from './lib/supabase';
+import { achieveSharedGoal, createSharedGoal, getSharedGoal, isSupabaseConfigured } from './lib/supabase';
 import type { AppState, Reward, Resistance, Theme } from './types';
 
-async function pushSharedGoalAchieved(sharedGoalId: string) {
-  if (!supabase) return;
-  // supabase-js query builders are lazy thenables — the request only fires once awaited/`.then()`-ed.
-  await supabase.from('shared_goals').update({ achieved_at: new Date().toISOString() }).eq('id', sharedGoalId);
-}
+const REWARD_POLL_MS = 30_000;
+
+// iOS 앱의 주소는 capacitor://localhost라서 친구가 열 수 없으므로 웹 주소로 링크를 만든다
+const SHARE_ORIGIN = Capacitor.isNativePlatform() ? 'https://shopboost.dev' : window.location.origin;
 
 export default function App() {
   const [state, setState] = usePersistedState();
@@ -45,39 +45,41 @@ export default function App() {
 
   useEffect(() => {
     if (!state.deviceToken) {
-      setState((prev) => (prev.deviceToken ? prev : { ...prev, deviceToken: uid() }));
+      setState((prev) => (prev.deviceToken ? prev : { ...prev, deviceToken: secretToken() }));
     }
   }, [state.deviceToken, setState]);
 
-  // 상대방이 /share/:id 웹뷰에서 보상을 입력하면 실시간으로 내 앱에 반영
+  // 상대방이 /share/:id 웹뷰에서 보상을 입력하면 내 앱에 반영
+  const waitingGoalIds = state.rewards
+    .filter((r) => r.sharedGoalId && !r.achievedAt && !r.counterpartReward)
+    .map((r) => r.sharedGoalId)
+    .join(',');
+
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase || !state.deviceToken) return;
-    const client = supabase;
-    const channel = client
-      .channel(`shared_goals_${state.deviceToken}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'shared_goals',
-          filter: `owner_token=eq.${state.deviceToken}`,
-        },
-        (payload) => {
-          const row = payload.new as SharedGoalRow;
-          setState((prev) => ({
-            ...prev,
-            rewards: prev.rewards.map((r) =>
-              r.sharedGoalId === row.id ? { ...r, counterpartReward: row.counterpart_reward } : r
-            ),
-          }));
-        }
-      )
-      .subscribe();
-    return () => {
-      client.removeChannel(channel);
+    if (!isSupabaseConfigured || !waitingGoalIds) return;
+    let cancelled = false;
+    const refresh = async () => {
+      if (document.hidden) return;
+      const goals = await Promise.all(waitingGoalIds.split(',').map(getSharedGoal));
+      const submitted = new Map(goals.flatMap((g) => (g?.counterpart_reward ? [[g.id, g.counterpart_reward]] : [])));
+      if (cancelled || submitted.size === 0) return;
+      setState((prev) => ({
+        ...prev,
+        rewards: prev.rewards.map((r) => {
+          const counterpartReward = r.sharedGoalId && submitted.get(r.sharedGoalId);
+          return counterpartReward ? { ...r, counterpartReward } : r;
+        }),
+      }));
     };
-  }, [state.deviceToken, setState]);
+    refresh();
+    const timer = setInterval(refresh, REWARD_POLL_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [waitingGoalIds, setState]);
 
   const setTheme = (theme: Theme) => {
     setState((prev) => ({ ...prev, theme }));
@@ -88,30 +90,26 @@ export default function App() {
   };
 
   const shareReward = async (reward: Reward) => {
-    if (!isSupabaseConfigured || !supabase) {
+    if (!isSupabaseConfigured) {
       window.alert('공유 기능을 쓰려면 먼저 Supabase/카카오 설정이 필요해요.');
       return;
     }
 
     let sharedGoalId = reward.sharedGoalId;
     if (!sharedGoalId) {
-      const { data, error } = await supabase
-        .from('shared_goals')
-        .insert({ owner_token: state.deviceToken, title: reward.title, target_points: reward.targetPoints })
-        .select()
-        .single();
-      if (error || !data) {
+      const sharedOwnerToken = secretToken();
+      sharedGoalId = await createSharedGoal(sharedOwnerToken, reward.title, reward.targetPoints);
+      if (!sharedGoalId) {
         window.alert('공유 링크를 만들지 못했어요. 잠시 후 다시 시도해주세요.');
         return;
       }
-      sharedGoalId = (data as SharedGoalRow).id;
       setState((prev) => ({
         ...prev,
-        rewards: prev.rewards.map((r) => (r.id === reward.id ? { ...r, sharedGoalId } : r)),
+        rewards: prev.rewards.map((r) => (r.id === reward.id ? { ...r, sharedGoalId, sharedOwnerToken } : r)),
       }));
     }
 
-    const link = `${window.location.origin}/share/${sharedGoalId}`;
+    const link = `${SHARE_ORIGIN}/share/${sharedGoalId}`;
     const sent = shareGoalLink(
       link,
       `"${reward.title}" 목표를 응원해주세요!`,
@@ -155,7 +153,9 @@ export default function App() {
       const newTotal = prev.totalPoints + points;
 
       const newlyAchieved = findNewlyAchievedReward(prev.rewards, newTotal);
-      if (newlyAchieved?.sharedGoalId) pushSharedGoalAchieved(newlyAchieved.sharedGoalId);
+      if (newlyAchieved?.sharedGoalId) {
+        achieveSharedGoal(newlyAchieved.sharedGoalId, newlyAchieved.sharedOwnerToken ?? prev.deviceToken);
+      }
 
       // 할 일 완료는 매번 화면 전체 암전 + 밤하늘 폭죽으로 화려하게 연출
       const celebrationData = newlyAchieved
@@ -237,7 +237,9 @@ export default function App() {
       const newTotal = prev.totalPoints + points;
 
       const newlyAchieved = findNewlyAchievedReward(prev.rewards, newTotal);
-      if (newlyAchieved?.sharedGoalId) pushSharedGoalAchieved(newlyAchieved.sharedGoalId);
+      if (newlyAchieved?.sharedGoalId) {
+        achieveSharedGoal(newlyAchieved.sharedGoalId, newlyAchieved.sharedOwnerToken ?? prev.deviceToken);
+      }
 
       // 목표 달성 순간엔 밤하늘 폭죽이 우선, 그 외엔 매번 생일 폭죽(파티 팝퍼)으로 화려하게
       if (newlyAchieved) {

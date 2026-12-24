@@ -1,58 +1,44 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { isSupabaseConfigured, supabase, type SharedGoalRow } from '../lib/supabase';
+import { getSharedGoal, isSupabaseConfigured, submitSharedReward, type SharedGoal } from '../lib/supabase';
 
 type LoadState = 'loading' | 'not-found' | 'ready' | 'error';
 
 export default function SharePage() {
   const { id } = useParams<{ id: string }>();
   const [loadState, setLoadState] = useState<LoadState>('loading');
-  const [goal, setGoal] = useState<SharedGoalRow | null>(null);
+  const [goal, setGoal] = useState<SharedGoal | null>(null);
   const [name, setName] = useState('');
   const [rewardText, setRewardText] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase || !id) {
+    if (!isSupabaseConfigured || !id) {
       setLoadState('error');
       return;
     }
     let cancelled = false;
-    supabase
-      .from('shared_goals')
-      .select('*')
-      .eq('id', id)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        if (error || !data) {
-          setLoadState('not-found');
-          return;
-        }
-        setGoal(data as SharedGoalRow);
-        setLoadState('ready');
-      });
+    getSharedGoal(id).then((data) => {
+      if (cancelled) return;
+      setGoal(data);
+      setLoadState(data ? 'ready' : 'not-found');
+    });
     return () => {
       cancelled = true;
     };
   }, [id]);
 
   const submit = async () => {
-    if (!supabase || !goal || !rewardText.trim()) return;
+    if (!goal || !rewardText.trim()) return;
     setSubmitting(true);
-    const { data, error } = await supabase
-      .from('shared_goals')
-      .update({
-        counterpart_name: name.trim() || null,
-        counterpart_reward: rewardText.trim(),
-        submitted_at: new Date().toISOString(),
-      })
-      .eq('id', goal.id)
-      .select()
-      .maybeSingle();
+    const sent = await submitSharedReward(goal.id, name, rewardText);
+    // 그사이 다른 사람이 먼저 정했으면 이미 저장된 보상을 보여준다
+    const latest = sent ? await getSharedGoal(goal.id) : null;
     setSubmitting(false);
-    if (!error && data) {
-      setGoal(data as SharedGoalRow);
+    if (latest) {
+      setGoal(latest);
+    } else {
+      window.alert('보상을 전달하지 못했어요. 잠시 후 다시 시도해주세요.');
     }
   };
 
@@ -119,6 +105,7 @@ export default function SharePage() {
       <input
         className="text-input"
         placeholder="예: 민지"
+        maxLength={100}
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
@@ -127,6 +114,7 @@ export default function SharePage() {
       <input
         className="text-input"
         placeholder="예: 치킨 사주기"
+        maxLength={500}
         value={rewardText}
         onChange={(e) => setRewardText(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && submit()}
